@@ -54,34 +54,45 @@ All paths you provide should be relative to the working directory. You do not ne
     messages = [types.Content(role="user", parts=[types.Part(text=user_prompt)]),]
 
     # Attempt a simple content generation
+    iteration = 0
+    while(True):
+        response = client.models.generate_content(
+            model="gemini-2.0-flash",
+            contents=messages,
+            config=types.GenerateContentConfig(tools=[available_functions], system_instruction=system_prompt),
+        )
 
-    response = client.models.generate_content(
-        model="gemini-2.0-flash",
-        contents=messages,
-        config=types.GenerateContentConfig(tools=[available_functions], system_instruction=system_prompt),
-    )
+        # If the call succeeds without an exception
 
-    # If the call succeeds without an exception
+        if response.candidates:
+            for candidate in response.candidates:
+                messages.append(candidate.content)  # type: ignore
 
-    if response.function_calls:
-        function_call_info = response.function_calls[0]
+        if response.function_calls:
+            function_call_info = response.function_calls[0]
+            if verbose:
+                print(f"Calling function: {function_call_info.name}({function_call_info.args})")
+            else:
+                print(f" - Calling function: {function_call_info.name}")
+            function_call_result = call_function(function_call_info)
+            messages.append(function_call_result)
+            if function_call_result.parts[0].function_response.response: # type: ignore
+                print(f"-> {function_call_result.parts[0].function_response.response}") # type: ignore
+            else:
+                raise Exception("No function called")
+            
+        else:
+            print(f"Response: {response.text}")
+            break
+
         if verbose:
-            print(f"Calling function: {function_call_info.name}({function_call_info.args})")
-        else:
-            print(f" - Calling function: {function_call_info.name}")
-        function_call_result = call_function(function_call_info)
-        if function_call_result.parts[0].function_response.response: # type: ignore
-            print(f"-> {function_call_result.parts[0].function_response.response}") # type: ignore
-        else:
-            raise Exception("No function called")
-        
-    else:
-        print(f"Response: {response.text}")
-
-    if verbose:
-        print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}") # type: ignore
-        print(f"Response tokens: {response.usage_metadata.candidates_token_count}") # type: ignore
-
+            print(f"Prompt tokens: {response.usage_metadata.prompt_token_count}") # type: ignore
+            print(f"Response tokens: {response.usage_metadata.candidates_token_count}") # type: ignore
+        iteration += 1
+        if iteration >= 20:
+            print("Max iterations reached, exiting.")
+            break
+    
 
 # def call_function(function_call_part, verbose=False):
 #     WORK_DIR = "./calculator"
