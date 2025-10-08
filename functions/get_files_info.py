@@ -1,6 +1,22 @@
 import os
+from google.genai import types
 
 BASE_PATH = os.path.normpath(os.path.join(os.path.dirname(__file__), "../"))
+
+schema_get_files_info = types.FunctionDeclaration(
+    name="get_files_info",
+    description="Lists files in the specified directory along with their sizes, constrained to the working directory.",
+    parameters=types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "file_path": types.Schema(
+                type=types.Type.STRING,
+                description="The directory to list files from, relative to the working directory. If not provided, lists files in the working directory itself.",
+            ),
+        },
+    ),
+)
+
 
 def get_files_info(working_directory, directory="."):
     result = []
@@ -8,7 +24,7 @@ def get_files_info(working_directory, directory="."):
     path = os.path.join(working_directory, directory)
     abspath = os.path.abspath(path)
     # print(path, abspath, BASE_PATH)
-    if not abspath.startswith(os.path.join(BASE_PATH, working_directory)):
+    if not abspath.startswith(os.path.abspath(os.path.join(BASE_PATH, working_directory))):
         return f'Error: Cannot list "{directory}" as it is outside the permitted working directory'
     if not os.path.exists(abspath):
         return f'Error: The directory "{directory}" does not exist.'
@@ -29,3 +45,5 @@ def get_files_info(working_directory, directory="."):
         print(f"Error: {e}")
 
     return "\n".join(result)
+
+
